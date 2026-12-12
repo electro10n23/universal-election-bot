@@ -12,8 +12,6 @@ from system.ids import path
 
 from nation_essentials.nation import Nation, NationView, NationNotFound
 
-type DatabaseTable = (dict[str, list[Any]])
-
 # Container for methods that query and modify nations within the SQLite database
 class Database():
     """
