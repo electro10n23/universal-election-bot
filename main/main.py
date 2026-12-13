@@ -89,6 +89,14 @@ async def show_elections(interaction: Interaction):
 async def preview_embed(interaction: Interaction):
     pass
 
+@bot.tree.command(name="show_election_types")
+async def show_election_types(interaction: Interaction):
+    pass
+
+@bot.tree.command(name="show_all_election_types")
+async def show_all_election_types(interaction: Interaction):
+    pass
+
 with open(r"main\xan_nara\token.txt") as file:
     token: str = file.read()
 

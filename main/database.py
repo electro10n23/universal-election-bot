@@ -9,6 +9,7 @@ from typing import Any, NewType, cast, TypeAlias
 # From within project
 from system.base_classes import BaseView, Table
 from system.ids import path
+from json import loads, dumps
 
 from nation_essentials.nation import Nation, NationView, NationNotFound
 
@@ -27,21 +28,21 @@ class Database():
         A class method that gathers all rows from the Database table and returns them in a dictionary
 
         Returns:
-            A DatabaseTable, a dictionary with keys corresponding to column names in the Database table and a list value containing all values in column.
+            A Table, a dictionary with keys corresponding to column names in the Database table and a list value containing all values in column.
         """
         connection = await connect(path)
         database_table: Table = {
-            "nation_id": [],
-            "nation_name": []
+            "Nation ID": [],
+            "Nation Name": []
         }
 
         async with connection.execute("SELECT * FROM Database") as cursor:
             async for row in cursor:
                 nation_id: int = row[0]
-                database_table["nation_id"].append(nation_id)
+                database_table["Nation ID"].append(nation_id)
 
                 nation_name: str = row[1]
-                database_table["nation_name"].append(nation_name)
+                database_table["Nation Name"].append(nation_name)
 
         await connection.close()
 
@@ -60,7 +61,7 @@ class Database():
         """
         connection = await connect(path)
 
-        await connection.execute(f"INSERT INTO Database VALUES ({server_id}, \"{nation_name}\")")
+        await connection.execute(f"INSERT INTO Database VALUES ({server_id}, \"{nation_name}\", '')")
         await connection.commit()
 
         # Election parameters will hold extra setting to customize how a election system operates in
@@ -96,8 +97,9 @@ class Database():
 
             nation_id: int = row[0]
             nation_name: str = row[1]
+            election_types: dict = loads(row[2])
 
-            nation = await Nation.create(nation_id=nation_id, nation_name=nation_name)
+            nation = await Nation.create(nation_id=nation_id, nation_name=nation_name, election_types=election_types)
             return nation
         else:
             raise NationNotFound(server_id)
@@ -125,16 +127,20 @@ class DatabaseView(BaseView):
                                      description="A table of all nation servers using the Universal Election Bot", 
                                      color=Color.blue()))
 
+    # Async version of __init__
     @classmethod
     async def create(cls):
         database_view = cls()
         await database_view.refresh_page()
         return database_view
 
+    # When this button is pressed, the bot sends a modal for the user to answer in order to find
+    # the Nation they are looking for.
     @button(label="Select Nation")
     async def select_nation(self, interaction: Interaction, button: Button):
         await interaction.response.send_modal(GetNationModal())
 
+    # Refreshes the embed to change pages or to show changes within the table the embed is linked to.
     async def refresh_page(self):
         database_table = await Database.gather_table()
 
@@ -143,27 +149,21 @@ class DatabaseView(BaseView):
 
         page_start = 25 * (self.page_number-1)
 
-        if len(database_table["nation_id"]) < 25 * self.page_number:
-            page_stop = len(database_table["nation_id"])
+        if len(database_table["Nation ID"]) < 25 * self.page_number:
+            page_stop = len(database_table["Nation ID"])
         else:
             page_stop = 25 * self.page_number
 
-        field_name = ""
         field_value = ""
 
+        # Since there are only 2 columns, the entire dictionary can be iterated through and still be shown in its entirety.
         for column_name, rows in database_table.items():
-            if column_name == "nation_id":
-                field_name = "Nation ID"
-            elif column_name == "nation_name":
-                field_name = "Nation Name"
-
             for i in range(page_start, page_stop):
                 field_value += f"{rows[i]}\n"
 
-            self.embed.add_field(name=field_name, value=field_value)
+            self.embed.add_field(name=column_name, value=field_value)
             # For other columns that convert text val into special value, add if statements to convert,
             # then append. For enums, it won't be neccessary since text is the enum value, maybe...
             # This is done by checking for specific column name.
 
-            field_name = ""
             field_value = ""

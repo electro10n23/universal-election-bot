@@ -24,7 +24,6 @@ class NameAskModal(Modal, title="Set nation name for bot"):
     nation_name = Label(text="Nation Name", component=TextInput())
 
     async def on_submit(self, interaction: Interaction) -> None:
-        guild = cast(Guild, interaction.guild)
         question = cast(TextInput, self.nation_name.component)
         answer: str = question.value
 
