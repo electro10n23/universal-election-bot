@@ -61,7 +61,7 @@ class Database():
         """
         connection = await connect(path)
 
-        await connection.execute(f"INSERT INTO Database VALUES ({server_id}, \"{nation_name}\", '')")
+        await connection.execute(f"INSERT INTO Database VALUES ({server_id}, \"{nation_name}\", '{{}}')")
         await connection.commit()
 
         # Election parameters will hold extra setting to customize how a election system operates in
@@ -74,7 +74,6 @@ class Database():
 
         await connection.close()
 
-    # Class method that gets a specific nation using the ID of the server associated with it.
     @classmethod
     async def get_nation(cls, server_id: int) -> Nation:
         """
@@ -104,10 +103,19 @@ class Database():
         else:
             raise NationNotFound(server_id)
 
-# This modal takes in the ID of a specific server and then gives it to the .get_nation() method to get
-# the desired nation.
 class GetNationModal(Modal, title="Enter nation server ID"):
+    """
+        GetNationModal is a modal with one text input where the user enters the ID of the
+        nation Discord server they want to get. The modal then gets the attributes of the server
+        from the database and creates a Nation object to return to the user.
+
+        Attributes:
+            title(str): The title of the GetNationModal modal.
+            inputted_id(Label): The Label object which contains the TextInput the user enters the ID of the server in.
+        """
+
     inputted_id = Label(text="Server ID", component=TextInput())
+
     async def on_submit(self, interaction: Interaction) -> None:
         text_input = cast(TextInput, self.inputted_id.component)
         server_id = int(text_input.value)
@@ -116,31 +124,59 @@ class GetNationModal(Modal, title="Enter nation server ID"):
         view = NationView(nation)
         await interaction.response.send_message(view=view, embed=view.embed)
     
-# A view that shows all the nations in the database via an embed in attributes
 class DatabaseView(BaseView):
+    """
+    DatabaseView is a view that contains an embed which shows selected contents of the Database table
+    in the bot's SQLite database. It also comes with buttons that the user can press to modify the
+    Database table or go into one of its component nations. Unlike other views like it, it only contains 
+    a page_number attribute because only 2 columns in the Database table in the SQLite database are shown
+    to the user, less than the maximum amount of 3 inline fields Discord allows. Therefore, there is no 
+    need to segment the columns into intervals that are shown separately inside the embed that shows the
+    table.
+
+    Attributes:
+        page_number(int): The page number is used to get a certain interval of 25 rows from the table.
+        embed(Embed): The embed that shows the table to the user. 
+    """
+    
     def __init__(self):
-        # Usually I would add a separate int variable to move between columns, but that isnt neccessary here 
-        # since there will only be 2 columns, below the mininum amount of inline fields Discord allows in an
-        # embed, 3.
+        """
+        Initalizes the DatabaseView.
+        """
         self.page_number = 1
         super().__init__(embed=Embed(title="Nation Database (ONLY FOR DEVS)",
                                      description="A table of all nation servers using the Universal Election Bot", 
                                      color=Color.blue()))
 
-    # Async version of __init__
     @classmethod
     async def create(cls):
+        """
+        Initalizes the DatabaseView through an corountine because of the refresh_page method which needs
+        to get rows from the SQLite table. To do that, it needs to use asyncio, as it allows the bot
+        to handle multiple users.
+        """
         database_view = cls()
         await database_view.refresh_page()
         return database_view
 
-    # When this button is pressed, the bot sends a modal for the user to answer in order to find
-    # the Nation they are looking for.
     @button(label="Select Nation")
     async def select_nation(self, interaction: Interaction, button: Button):
+        """
+        A button that when pressed sends a GetNationModal for the user to input the ID of the server
+        they need.
+
+        Args:
+            interaction(Interaction): The interaction the button is attached to.
+            button(Button): The button itself.
+        """
         await interaction.response.send_modal(GetNationModal())
 
     # Refreshes the embed to change pages or to show changes within the table the embed is linked to.
+    # Each page in the table contains 25 rows or less. The 1st page contains rows 1-25, and every page
+    # after it contains a 25-row interval after the 1st page without sharing any rows. A page can 
+    # have less than 25 rows if the table has less than 25 rows, or if it is the last page of a table
+    # that does not divide cleanly by 25. What page is shown depends on the page number, which controls 
+    # which row the bot starts gathering rows at and which row the bot stops gathering rows at.
     async def refresh_page(self):
         database_table = await Database.gather_table()
 
@@ -162,8 +198,5 @@ class DatabaseView(BaseView):
                 field_value += f"{rows[i]}\n"
 
             self.embed.add_field(name=column_name, value=field_value)
-            # For other columns that convert text val into special value, add if statements to convert,
-            # then append. For enums, it won't be neccessary since text is the enum value, maybe...
-            # This is done by checking for specific column name.
 
             field_value = ""

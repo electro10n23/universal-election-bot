@@ -13,17 +13,27 @@ from system.base_classes import BaseObject, BaseView, ObjectNotFound, Table
 # This object represents a nation Discord server. It has functions which can manipulate the elections
 # associated with the server in the bot's database.
 class Nation(BaseObject): 
+    """
+    A Nation object represents one nation Discord server that uses the Universal Election Bot in the
+    bot's SQLite database.
+
+    Attributes:
+        nation_id(int): The ID of the Discord server, which comes from Discord itself.
+        nation_name(str): The given name of the nation.
+        election_types(dict[str, dict[str, str]]): A dictionary which contains all of the election types native to the server.
+    """
     def __init__(self, nation_id: int, nation_name: str, election_types: dict[str, dict[str, str]]) -> None:
         super().__init__()
         self.nation_id = nation_id
         self.nation_name = nation_name
         self.election_types = election_types
 
-    # Creates a nation object that actions can be done on.
+    # Creates a nation object that actions can be done on. Async version of __init__()
     @classmethod
     async def create(cls, *, nation_id: int, nation_name: str, election_types: dict[str, dict[str, str]]) -> Nation:
         return cls(nation_id, nation_name, election_types)
 
+    # Gathers all of the elections 
     async def gather_elections(self): #-> Table
         nation_table: Table = {
                     "Election ID": [],
@@ -62,6 +72,9 @@ class Nation(BaseObject):
 
         await connection.close()
         return nation_table
+
+    async def get_attribute(self, attribute_name: str):
+        pass
 
     async def add_election_type(self):
         pass

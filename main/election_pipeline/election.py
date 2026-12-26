@@ -11,11 +11,6 @@ from json import loads, dumps
 from system.ids import path
 from system.base_classes import BaseObject, BaseView, ObjectNotFound, Table
 
-class RunStatus(Enum):
-    NOT_RUN = "Not started"
-    RUNNING = "Running"
-    HAS_RUN = "Already completed"
-
 class Election(BaseObject):
     def __init__(self, 
                  election_id: int, 
@@ -30,3 +25,11 @@ class Election(BaseObject):
 class FPTP_Election(Election):
     def __init__(self):
         pass
+
+class ElectoralSystem(Enum):
+    FPTP = FPTP_Election
+
+class RunStatus(Enum):
+    NOT_RUN = "Not started"
+    RUNNING = "Running"
+    HAS_RUN = "Already completed"
